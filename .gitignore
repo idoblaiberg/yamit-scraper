@@ -12,6 +12,7 @@ yamit_products_*.csv
 
 # Scraped HTML snapshots
 *.html
+!yamit_search.html
 
 # macOS
 .DS_Store
