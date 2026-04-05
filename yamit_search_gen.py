@@ -169,9 +169,9 @@ def build_html(rows: list[dict]) -> str:
 <table>
   <thead>
     <tr>
-      <th>ענף</th><th>קטגוריה</th><th>שם מוצר</th>
+      <th>ענף ספורט</th><th>קטגוריה</th><th>שם מוצר</th>
       <th>תכונה 1</th><th>תכונה 2</th>
-      <th>מחיר</th><th>מבצע</th><th>מלאי</th><th>קישור</th>
+      <th>מחיר רגיל</th><th>מחיר מבצע</th><th>מלאי</th><th>URL</th>
     </tr>
   </thead>
   <tbody id="results"></tbody>
