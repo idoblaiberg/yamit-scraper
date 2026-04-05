@@ -183,7 +183,12 @@ const ALL_ROWS = {data_json};
 const SPORTS   = {sports_json};
 
 // Fuse setup
-const fuse = new Fuse(ALL_ROWS, {{
+if (typeof Fuse === "undefined") {{
+  document.body.insertAdjacentText("afterbegin",
+    "⚠️ Fuse.js לא נטען — בדוק חיבור לאינטרנט ורענן את הדף.");
+  document.getElementById("search").disabled = true;
+}}
+const fuse = typeof Fuse !== "undefined" ? new Fuse(ALL_ROWS, {{
   threshold: 0.35,
   includeScore: true,
   keys: [
@@ -193,7 +198,7 @@ const fuse = new Fuse(ALL_ROWS, {{
     {{ name: "category", weight: 1 }},
     {{ name: "sport",    weight: 0.5 }},
   ],
-}});
+}}) : null;
 
 // Sport filter buttons
 let activeSport = null;
@@ -277,7 +282,7 @@ function render() {{
   const q         = searchEl.value.trim();
   const stockOnly = stockToggle.checked;
 
-  let rows = q ? fuse.search(q).map(r => r.item) : [...ALL_ROWS];
+  let rows = (q && fuse) ? fuse.search(q).map(r => r.item) : [...ALL_ROWS];
   if (activeSport) rows = rows.filter(r => r.sport === activeSport);
   if (stockOnly)   rows = rows.filter(r => r.stock !== "אזל");
 
@@ -296,12 +301,17 @@ render();
 def main():
     if len(sys.argv) > 1:
         csv_path = Path(sys.argv[1])
+        if not csv_path.exists():
+            print(f"Error: file not found: {csv_path}")
+            sys.exit(1)
     else:
         csv_path = find_latest_csv()
 
     print(f"Reading: {csv_path.name}")
     rows = load_csv(csv_path)
     print(f"  {len(rows)} rows loaded")
+    if not rows:
+        print("Warning: no rows loaded — the CSV appears empty. HTML will be generated but will show no results.")
 
     html = build_html(rows)
     out = HERE / "yamit_search.html"

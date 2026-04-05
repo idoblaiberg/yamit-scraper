@@ -122,7 +122,12 @@ const ALL_ROWS = [{"sport": "גלישת סאפ", "category": "גלישת סאפ"
 const SPORTS   = ["ביגוד גלישה", "גלישת גלים", "גלישת סאפ", "גלישת רוח", "ווינג פויל", "קיאקים", "קייט סרפינג"];
 
 // Fuse setup
-const fuse = new Fuse(ALL_ROWS, {
+if (typeof Fuse === "undefined") {
+  document.body.insertAdjacentText("afterbegin",
+    "⚠️ Fuse.js לא נטען — בדוק חיבור לאינטרנט ורענן את הדף.");
+  document.getElementById("search").disabled = true;
+}
+const fuse = typeof Fuse !== "undefined" ? new Fuse(ALL_ROWS, {
   threshold: 0.35,
   includeScore: true,
   keys: [
@@ -132,7 +137,7 @@ const fuse = new Fuse(ALL_ROWS, {
     { name: "category", weight: 1 },
     { name: "sport",    weight: 0.5 },
   ],
-});
+}) : null;
 
 // Sport filter buttons
 let activeSport = null;
@@ -216,7 +221,7 @@ function render() {
   const q         = searchEl.value.trim();
   const stockOnly = stockToggle.checked;
 
-  let rows = q ? fuse.search(q).map(r => r.item) : [...ALL_ROWS];
+  let rows = (q && fuse) ? fuse.search(q).map(r => r.item) : [...ALL_ROWS];
   if (activeSport) rows = rows.filter(r => r.sport === activeSport);
   if (stockOnly)   rows = rows.filter(r => r.stock !== "אזל");
 
