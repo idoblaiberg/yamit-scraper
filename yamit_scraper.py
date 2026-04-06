@@ -234,7 +234,7 @@ def _parse_variation(v: dict, base_name: str) -> dict | None:
     sale = str(round(sale_raw)) if sale_raw and round(sale_raw) != round(reg_raw) else ""
     stock = _parse_stock(v.get("availability_html", ""))
 
-    return {"name": base_name + suffix, "sku": v.get("sku", ""),
+    return {"name": base_name, "sku": v.get("sku", ""),
             "regular_price": reg, "sale_price": sale, "stock": stock,
             "attr_1": attr_vals[0] if len(attr_vals) > 0 else "",
             "attr_2": attr_vals[1] if len(attr_vals) > 1 else ""}
@@ -301,6 +301,8 @@ def fetch_variations(prod_url: str, base_name: str) -> list[dict]:
     1. Try the embedded JSON (works when < 30 variations).
     2. If WooCommerce set it to "false" (30+ variations), enumerate combinations
        from the <select> dropdowns and query the AJAX endpoint for each.
+
+    Attributes are stored in attr_1 / attr_2 columns; the base name is kept clean.
     """
     soup = get_soup(prod_url)
     if not soup:
