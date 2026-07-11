@@ -28,6 +28,9 @@ def test_simple_tile_fields(read_fixture):
 def test_skips_subcategory_tiles(read_fixture):
     soup = BeautifulSoup(read_fixture("shop_page.html"), "html.parser")
     urls = [p.url for p in parse_shop_page(soup)]
+    # the product-category tile has valid product structure; only the
+    # class-based skip keeps it out — deleting that branch would let it in.
+    assert "https://yamitysb.co.il/product/should-be-skipped/" not in urls
     assert all("/product-category/" not in u for u in urls)
 
 def test_price_range_tile(read_fixture):
