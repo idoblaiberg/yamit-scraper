@@ -1,0 +1,10 @@
+[
+  {"variation_is_visible": true, "sku": "CARVE30-1300",
+   "display_regular_price": 4700, "display_price": 4200,
+   "attributes": {"attribute_pa_size": "1300"},
+   "availability_html": "<p class=\"stock in-stock\">קיים במלאי</p>"},
+  {"variation_is_visible": true, "sku": "CARVE30-1500",
+   "display_regular_price": 4700, "display_price": 4700,
+   "attributes": {"attribute_pa_size": "1500"},
+   "availability_html": "<p class=\"stock out-of-stock\">אזל מהמלאי</p>"}
+]
