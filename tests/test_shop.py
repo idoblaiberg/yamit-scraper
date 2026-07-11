@@ -48,7 +48,8 @@ def test_sweep_paginates_until_empty(read_fixture):
         calls.append(url)
         from bs4 import BeautifulSoup
         # page 1 and 2 return products, page 3 is empty -> stop
-        html = page_html if "/page/3/" not in url and url.count("page") == 0 or "/page/2/" in url else empty_html
+        is_data_page = ("/page/" not in url) or ("/page/2/" in url)
+        html = page_html if is_data_page else empty_html
         return BeautifulSoup(html, "html.parser")
     prods = sweep_shop(get_soup=fake_get_soup, delay=0)
     # 2 product pages x 3 tiles, deduped by URL -> 3 unique products
@@ -57,4 +58,5 @@ def test_sweep_paginates_until_empty(read_fixture):
         "https://yamitysb.co.il/product/aero-al-3bs/",
         "https://yamitysb.co.il/product/range-thing/",
     }
+    assert len(prods) == 3  # dedupe: page1+page2 serve identical tiles -> 3 unique, not 6
     assert any("/shop/page/3/" in c for c in calls)  # it probed until empty
