@@ -29,7 +29,7 @@ def parse_shop_page(soup: BeautifulSoup) -> list[ShopProduct]:
         link_el = li.select_one("a.woocommerce-LoopProduct-link, a[href*='/product/']")
         price_el = li.select_one("span.price")
         name = name_el.get_text(strip=True) if name_el else ""
-        url = link_el["href"] if link_el else ""
+        url = link_el.get("href", "") if link_el else ""
         if not (name and url):
             continue
         regular, sale = _parse_prices(price_el)

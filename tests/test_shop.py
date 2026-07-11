@@ -1,10 +1,10 @@
 from bs4 import BeautifulSoup
 from yamit_scrape.shop import parse_shop_page
 
-def test_parse_shop_page_extracts_two_products(read_fixture):
+def test_parse_shop_page_extracts_three_products(read_fixture):
     soup = BeautifulSoup(read_fixture("shop_page.html"), "html.parser")
     prods = parse_shop_page(soup)
-    assert len(prods) == 2
+    assert len(prods) == 3
 
 def test_variable_tile_fields(read_fixture):
     soup = BeautifulSoup(read_fixture("shop_page.html"), "html.parser")
@@ -24,3 +24,15 @@ def test_simple_tile_fields(read_fixture):
     assert p.sale_price == ""
     assert p.regular_price == "1009"
     assert set(p.tags) == {"fanatic", "wingfoil", "foils"}
+
+def test_skips_subcategory_tiles(read_fixture):
+    soup = BeautifulSoup(read_fixture("shop_page.html"), "html.parser")
+    urls = [p.url for p in parse_shop_page(soup)]
+    assert all("/product-category/" not in u for u in urls)
+
+def test_price_range_tile(read_fixture):
+    soup = BeautifulSoup(read_fixture("shop_page.html"), "html.parser")
+    ranged = [p for p in parse_shop_page(soup) if p.url.endswith("/range-thing/")]
+    assert len(ranged) == 1
+    assert ranged[0].regular_price == "500-900"
+    assert ranged[0].sale_price == ""
