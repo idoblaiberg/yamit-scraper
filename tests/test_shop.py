@@ -1,5 +1,5 @@
 from bs4 import BeautifulSoup
-from yamit_scrape.shop import parse_shop_page
+from yamit_scrape.shop import parse_shop_page, sweep_shop
 
 def test_parse_shop_page_extracts_three_products(read_fixture):
     soup = BeautifulSoup(read_fixture("shop_page.html"), "html.parser")
@@ -39,3 +39,22 @@ def test_price_range_tile(read_fixture):
     assert len(ranged) == 1
     assert ranged[0].regular_price == "500-900"
     assert ranged[0].sale_price == ""
+
+def test_sweep_paginates_until_empty(read_fixture):
+    page_html = read_fixture("shop_page.html")
+    empty_html = "<ul class='products'></ul>"
+    calls = []
+    def fake_get_soup(url):
+        calls.append(url)
+        from bs4 import BeautifulSoup
+        # page 1 and 2 return products, page 3 is empty -> stop
+        html = page_html if "/page/3/" not in url and url.count("page") == 0 or "/page/2/" in url else empty_html
+        return BeautifulSoup(html, "html.parser")
+    prods = sweep_shop(get_soup=fake_get_soup, delay=0)
+    # 2 product pages x 3 tiles, deduped by URL -> 3 unique products
+    assert {p.url for p in prods} == {
+        "https://yamitysb.co.il/product/carve-30-dlab/",
+        "https://yamitysb.co.il/product/aero-al-3bs/",
+        "https://yamitysb.co.il/product/range-thing/",
+    }
+    assert any("/shop/page/3/" in c for c in calls)  # it probed until empty

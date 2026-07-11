@@ -1,5 +1,6 @@
 from __future__ import annotations
 import re
+import time
 from bs4 import BeautifulSoup
 from .http import BASE_URL, DELAY, get_soup as _default_get_soup
 from .models import ShopProduct
@@ -37,3 +38,23 @@ def parse_shop_page(soup: BeautifulSoup) -> list[ShopProduct]:
         is_variable = "product-type-variable" in classes
         products.append(ShopProduct(name, url, regular, sale, is_variable, tags))
     return products
+
+def sweep_shop(get_soup=_default_get_soup, delay: float = DELAY) -> list[ShopProduct]:
+    """Walk /shop/page/N/ until a page yields no products. Dedupe by URL."""
+    seen: set[str] = set()
+    out: list[ShopProduct] = []
+    page = 1
+    while True:
+        url = f"{BASE_URL}/shop/" if page == 1 else f"{BASE_URL}/shop/page/{page}/"
+        soup = get_soup(url)
+        prods = parse_shop_page(soup) if soup else []
+        if not prods:
+            break
+        for p in prods:
+            if p.url not in seen:
+                seen.add(p.url)
+                out.append(p)
+        page += 1
+        if delay:
+            time.sleep(delay)
+    return out
