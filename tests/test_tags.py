@@ -15,3 +15,31 @@ def test_render_tags_maps_and_falls_back():
 
 def test_render_tags_dedupes_preserving_order():
     assert render_tags(["foils", "foils", "wing"], {}) == "foils|wing"
+
+def test_single_segment_and_query_and_fragment_hrefs():
+    html = '''
+      <a href="https://yamitysb.co.il/product-category/foils/">פויל בודד</a>
+      <a href="https://yamitysb.co.il/product-category/surf/wingfoil/boards/?orderby=price">גלשנים</a>
+      <a href="https://yamitysb.co.il/product-category/surf/wingfoil/wing/#top">ווינג</a>
+    '''
+    m = build_slug_name_map(BeautifulSoup(html, "html.parser"))
+    assert m["foils"] == "פויל בודד"
+    assert m["boards"] == "גלשנים"
+    assert m["wing"] == "ווינג"
+
+def test_first_occurrence_of_slug_wins():
+    html = '''
+      <a href="https://yamitysb.co.il/product-category/surf/wingfoil/foils/">פויל</a>
+      <a href="https://yamitysb.co.il/product-category/surf/wingfoil/foils/">שם אחר</a>
+    '''
+    m = build_slug_name_map(BeautifulSoup(html, "html.parser"))
+    assert m["foils"] == "פויל"
+
+def test_empty_link_text_is_skipped():
+    html = '<a href="https://yamitysb.co.il/product-category/surf/wingfoil/foils/"></a>'
+    m = build_slug_name_map(BeautifulSoup(html, "html.parser"))
+    assert "foils" not in m
+
+def test_render_tags_dedupes_by_label_not_slug():
+    # two distinct slugs mapping to the same label collapse to one
+    assert render_tags(["a", "b", "c"], {"a": "X", "b": "X"}) == "X|c"

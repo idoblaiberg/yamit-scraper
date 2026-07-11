@@ -1,19 +1,25 @@
 from __future__ import annotations
-import re
+from urllib.parse import urlsplit
 from bs4 import BeautifulSoup
 
-_CAT_RE = re.compile(r"/product-category/[^?]*?/([^/?#]+)/?$")
+
+def _category_slug(href: str) -> str | None:
+    """Last path segment of a /product-category/ URL, or None if not one.
+    Ignores query string and fragment; handles single- and multi-segment paths."""
+    path = urlsplit(href).path
+    if "/product-category/" not in path:
+        return None
+    segments = [s for s in path.split("/") if s]
+    return segments[-1] if segments else None
+
 
 def build_slug_name_map(soup: BeautifulSoup) -> dict[str, str]:
     """Map product-category slug -> human link text, from any category <a> on the page."""
     out: dict[str, str] = {}
     for a in soup.find_all("a", href=True):
-        if "/product-category/" not in a["href"]:
-            continue
-        m = _CAT_RE.search(a["href"])
+        slug = _category_slug(a["href"])
         name = a.get_text(strip=True)
-        if m and name:
-            slug = m.group(1)
+        if slug and name:
             out.setdefault(slug, name)
     return out
 
