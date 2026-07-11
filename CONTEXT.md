@@ -39,8 +39,8 @@ The Claude sandbox routes all outbound traffic through a local proxy (`localhost
         ▼
 Desktop Commander → Mac
   pip3 install requests beautifulsoup4 (idempotent)
-  python3 yamit_scraper.py
-  python3 [stats script] → TOTAL, ON_SALE, NO_SKU, SPORT:...
+  /opt/homebrew/bin/python3 yamit_scraper.py
+  python3 [stats script] → PRODUCTS, ROWS, ON_SALE, OUT_OF_STOCK, SITEMAP_ONLY
         │
         ▼
 Sandbox Claude
