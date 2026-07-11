@@ -20,3 +20,6 @@ yamit_products_*.csv
 # Test fixtures (override the *.html / snapshot ignores above)
 !tests/fixtures/
 !tests/fixtures/**
+
+# Scrape run logs
+*.log
