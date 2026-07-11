@@ -39,7 +39,7 @@ The Claude sandbox routes all outbound traffic through a local proxy (`localhost
         ▼
 Desktop Commander → Mac
   pip3 install requests beautifulsoup4 (idempotent)
-  python3 yamit_scraper.py --sku
+  python3 yamit_scraper.py
   python3 [stats script] → TOTAL, ON_SALE, NO_SKU, SPORT:...
         │
         ▼
@@ -64,7 +64,7 @@ Sandbox Claude
 ## Known Limitations
 
 - If the Mac is asleep when the scheduled task fires, the scrape is skipped. The task sends an error DM in that case.
-- The `--sku` mode fetches every product page individually (~1,500 pages at 0.4s delay = ~15–25 min). Budget 30 min max.
+- Per-product enrichment (exact SKU/price/stock/variations) is now always performed — every product page is fetched individually (~1,500 pages at 0.4s delay = ~15–25 min). Budget 30 min max.
 - The venv in the workspace repo is a Linux artifact — ignore it.
 
 ---
