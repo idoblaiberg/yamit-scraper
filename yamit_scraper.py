@@ -12,7 +12,7 @@ Output: yamit_products_YYYY-MM-DD.csv
 from __future__ import annotations
 import time
 from datetime import date
-from yamit_scrape.http import BASE_URL, DELAY, get_soup, norm
+from yamit_scrape.http import DELAY, norm
 from yamit_scrape.shop import sweep_shop
 from yamit_scrape.product import fetch_product_rows
 from yamit_scrape.sitemap import product_sitemap_urls, find_missing
