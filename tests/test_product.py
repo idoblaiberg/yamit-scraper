@@ -40,22 +40,35 @@ from yamit_scrape.models import ShopProduct
 
 def test_fetch_product_rows_variable_one_row_per_variation(read_fixture):
     vjson = read_fixture("product_variations.json")
-    html = f'<form class="variations_form" data-product_variations=' + "'" + vjson + "'" + f' data-product_id="1"></form>'
-    sp = ShopProduct("Carve 3.0", "https://x/product/carve/", "4700", "", True, ["foils", "wingfoil"])
-    rows = fetch_product_rows(sp, "foils|wingfoil", get_soup=lambda u: BeautifulSoup(html, "html.parser"))
+    posted = '<span class="posted_in"><a href="https://yamitysb.co.il/product-category/%d7%9e%d7%95%d7%aa%d7%92%d7%99%d7%9d/duotone/">Duotone</a><a href="https://yamitysb.co.il/product-category/surf/wingfoil/foils/">פויל</a></span>'
+    html = posted + '<form class="variations_form" data-product_variations=' + "'" + vjson + "'" + ' data-product_id="1"></form>'
+    sp = ShopProduct("Carve 3.0", "https://x/product/carve/", "4700", "", True, [])
+    rows = fetch_product_rows(sp, get_soup=lambda u: BeautifulSoup(html, "html.parser"))
     assert len(rows) == 2
-    assert rows[0].tags == "foils|wingfoil"
+    assert rows[0].department == "גלישה"
+    assert rows[0].brand == "Duotone"
+    assert rows[0].tags == "פויל"
     assert rows[0].attributes == "size=1300"
     assert rows[1].stock == "אזל"
 
 def test_fetch_product_rows_simple_single_row():
-    html = '<span class="sku">AERO-AL</span><p class="stock in-stock">קיים במלאי</p>'
-    sp = ShopProduct("Aero AL", "https://x/product/aero/", "1009", "", False, ["foils"])
-    rows = fetch_product_rows(sp, "foils", get_soup=lambda u: BeautifulSoup(html, "html.parser"))
+    posted = '<span class="posted_in"><a href="https://yamitysb.co.il/product-category/surf/wingfoil/foils/">פויל</a></span>'
+    html = posted + '<span class="sku">AERO-AL</span><p class="stock in-stock">קיים במלאי</p>'
+    sp = ShopProduct("Aero AL", "https://x/product/aero/", "1009", "", False, [])
+    rows = fetch_product_rows(sp, get_soup=lambda u: BeautifulSoup(html, "html.parser"))
     assert len(rows) == 1
     assert rows[0].sku == "AERO-AL"
-    assert rows[0].attributes == ""
+    assert rows[0].department == "גלישה"
+    assert rows[0].tags == "פויל"
     assert rows[0].regular_price == "1009"
+
+def test_parse_categories_department_fallback_for_unmapped_segment():
+    from bs4 import BeautifulSoup
+    from yamit_scrape.product import parse_categories
+    html = '<span class="posted_in"><a href="https://yamitysb.co.il/product-category/kite/twintips/">טווינטיפ</a></span>'
+    cats = parse_categories(BeautifulSoup(html, "html.parser"))
+    assert cats["tags"] == ["טווינטיפ"]
+    assert cats["department"] == ["kite"]   # unmapped segment passes through verbatim
 
 def test_parse_categories_splits_tags_brand_department(read_fixture):
     from yamit_scrape.product import parse_categories

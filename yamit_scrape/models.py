@@ -19,5 +19,7 @@ class Row:
     regular_price: str
     sale_price: str
     stock: str        # "קיים במלאי" / "אזל" / "נשארו במלאי רק 1" / ""
+    department: str
+    brand: str
     tags: str         # "wingfoil|foils|duotone"  (rendered, '|'-joined)
     url: str

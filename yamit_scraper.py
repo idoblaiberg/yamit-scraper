@@ -16,7 +16,6 @@ from yamit_scrape.http import BASE_URL, DELAY, get_soup, norm
 from yamit_scrape.shop import sweep_shop
 from yamit_scrape.product import fetch_product_rows
 from yamit_scrape.sitemap import product_sitemap_urls, find_missing
-from yamit_scrape.tags import build_slug_name_map, render_tags
 from yamit_scrape.output import write_csv
 
 def main() -> None:
@@ -28,17 +27,12 @@ def main() -> None:
     shop_products = sweep_shop()
     print(f"   נמצאו {len(shop_products)} מוצרים בקטלוג\n")
 
-    # slug -> Hebrew name map from the shop nav (best-effort)
-    seed = get_soup(f"{BASE_URL}/shop/")
-    name_map = build_slug_name_map(seed) if seed else {}
-
     print("🔍 שולף מק\"טים ווריאציות...")
     all_rows = []
     for i, sp in enumerate(shop_products, 1):
         if i % 25 == 0:
             print(f"   {i}/{len(shop_products)}...")
-        tags_str = render_tags(sp.tags, name_map)
-        all_rows.extend(fetch_product_rows(sp, tags_str))
+        all_rows.extend(fetch_product_rows(sp))
         time.sleep(DELAY)
 
     # completeness cross-check

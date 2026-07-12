@@ -133,10 +133,14 @@ def _simple_sku_stock(soup) -> tuple[str, str]:
     stock = parse_stock(str(stock_el)) if stock_el else ""
     return sku, stock
 
-def fetch_product_rows(sp: ShopProduct, tags_str: str, get_soup=_default_get_soup) -> list[Row]:
+def fetch_product_rows(sp: ShopProduct, get_soup=_default_get_soup) -> list[Row]:
     soup = get_soup(sp.url)
     if soup is None:
         return []
+    cats = parse_categories(soup)
+    department = "|".join(cats["department"])
+    brand = "|".join(cats["brand"])
+    tags = "|".join(cats["tags"])
     rows: list[Row] = []
     if sp.is_variable:
         for v in _variation_dicts(soup):
@@ -150,7 +154,7 @@ def fetch_product_rows(sp: ShopProduct, tags_str: str, get_soup=_default_get_sou
                 regular_price=parsed["regular_price"] or sp.regular_price,
                 sale_price=parsed["sale_price"] or sp.sale_price,
                 stock=parsed["stock"],
-                tags=tags_str,
+                department=department, brand=brand, tags=tags,
                 url=sp.url,
             ))
     if not rows:  # simple product, or variable with no parseable variations
@@ -158,6 +162,6 @@ def fetch_product_rows(sp: ShopProduct, tags_str: str, get_soup=_default_get_sou
         rows.append(Row(
             name=sp.name, attributes="", sku=sku,
             regular_price=sp.regular_price, sale_price=sp.sale_price,
-            stock=stock, tags=tags_str, url=sp.url,
+            stock=stock, department=department, brand=brand, tags=tags, url=sp.url,
         ))
     return rows

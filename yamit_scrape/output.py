@@ -10,6 +10,8 @@ HEADERS_HE: list[tuple[str, str]] = [
     ("regular_price", "מחיר רגיל (₪)"),
     ("sale_price", "מחיר מבצע (₪)"),
     ("stock", "מלאי"),
+    ("department", "מחלקה"),
+    ("brand", "מותג"),
     ("tags", "תגיות"),
     ("url", "URL מוצר"),
 ]
