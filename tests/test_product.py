@@ -56,3 +56,23 @@ def test_fetch_product_rows_simple_single_row():
     assert rows[0].sku == "AERO-AL"
     assert rows[0].attributes == ""
     assert rows[0].regular_price == "1009"
+
+def test_parse_categories_splits_tags_brand_department(read_fixture):
+    from yamit_scrape.product import parse_categories
+    soup = BeautifulSoup(read_fixture("product_posted_in.html"), "html.parser")
+    cats = parse_categories(soup)
+    assert cats["brand"] == ["Duotone"]                 # מותגים segment -> brand
+    assert cats["tags"] == ["פויל", "ווינג פויל"]        # onsale entry excluded
+    assert cats["department"] == ["גלישה"]               # surf -> גלישה, deduped to one
+
+def test_parse_categories_empty_when_no_posted_in():
+    from yamit_scrape.product import parse_categories
+    soup = BeautifulSoup("<div>no categories here</div>", "html.parser")
+    assert parse_categories(soup) == {"tags": [], "brand": [], "department": []}
+
+def test_parse_categories_unknown_segment_passes_through():
+    from yamit_scrape.product import parse_categories
+    html = '<span class="posted_in"><a href="https://yamitysb.co.il/product-category/שייט/סירות/">סירות</a></span>'
+    cats = parse_categories(BeautifulSoup(html, "html.parser"))
+    assert cats["tags"] == ["סירות"]
+    assert cats["department"] == ["שייט"]

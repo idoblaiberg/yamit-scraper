@@ -2,11 +2,50 @@ from __future__ import annotations
 import itertools
 import json
 import time
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 import requests
 from bs4 import BeautifulSoup
 from .http import BASE_URL, HEADERS, DELAY, get_soup as _default_get_soup
 from .models import Row, ShopProduct
+
+DEPARTMENT_LABELS = {"surf": "גלישה", "גלישה": "גלישה", "שייט": "שייט"}
+BRAND_SEGMENT = "מותגים"
+IGNORE_SEGMENTS = {"onsale"}
+
+def _category_segment(href: str) -> str:
+    """First path segment after /product-category/ (url-decoded), or ''."""
+    parts = [p for p in unquote(urlsplit(href).path).split("/") if p]
+    return parts[1] if len(parts) >= 2 and parts[0] == "product-category" else ""
+
+def _dedup(seq: list[str]) -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for x in seq:
+        if x and x not in seen:
+            seen.add(x)
+            out.append(x)
+    return out
+
+def parse_categories(soup) -> dict:
+    """Read readable category names from a product page's .posted_in block,
+    routing each into tags / brand / department by its URL's first path segment."""
+    tags: list[str] = []
+    brand: list[str] = []
+    dept: list[str] = []
+    for a in soup.select(".posted_in a"):
+        name = a.get_text(strip=True)
+        if not name:
+            continue
+        seg = _category_segment(a.get("href", ""))
+        if seg == BRAND_SEGMENT:
+            brand.append(name)
+        elif seg in IGNORE_SEGMENTS:
+            continue
+        else:
+            tags.append(name)
+            if seg:
+                dept.append(DEPARTMENT_LABELS.get(seg, seg))
+    return {"tags": _dedup(tags), "brand": _dedup(brand), "department": _dedup(dept)}
 
 def parse_stock(availability_html: str) -> str:
     if not availability_html:
