@@ -1095,3 +1095,295 @@ git commit -m "feat: product-first orchestrator replaces category walk"
 **Type consistency:** `ShopProduct`/`Row` defined in Task 1 and used unchanged in Tasks 2/4/7. `fetch_product_rows(sp, tags_str, get_soup=...)` signature matches its call in Task 8. `render_tags(slugs, name_map)` and `build_slug_name_map(soup)` match Task 8 usage. `find_missing(shop_urls, sitemap_urls)` argument order matches Task 8. ✓
 
 **Deviation logged:** spec's illustrative `מידה`/`צבע` columns are implemented as one `מאפיינים` (attributes) `name=value` column — documented in File Structure note, consistent with the spec's "not hardcoded to size/color" requirement.
+
+---
+
+## Addendum: Scope & Readable Tags (post-live-run)
+
+Amends per `docs/superpowers/specs/2026-07-12-scope-and-tags-delta.md`. The first live run
+fixed the foils regression but revealed (1) `/shop/` is the whole store (kept — user chose
+"whole store, tagged by department") and (2) tile `product_cat-*` slugs are numeric IDs, not
+names. Fix: read readable category names + department + brand from each product page's
+`.posted_in` block. Tasks 9–11 below.
+
+Global constraint for these tasks: department mapping is
+`{"surf": "גלישה", "גלישה": "גלישה", "שייט": "שייט"}`; brand segment is `"מותגים"`;
+ignored segment is `"onsale"`; unknown segments pass through as their decoded value.
+
+### Task 9: Category/department/brand extraction from `.posted_in`
+
+**Files:**
+- Modify: `yamit_scrape/product.py` (add constants + `parse_categories`)
+- Create: `tests/fixtures/product_posted_in.html`
+- Test: `tests/test_product.py` (add `parse_categories` tests)
+
+**Interfaces:**
+- Produces: `parse_categories(soup) -> dict` with keys `tags: list[str]`, `brand: list[str]`, `department: list[str]` (each de-duplicated, order preserved).
+
+- [ ] **Step 1: Create `tests/fixtures/product_posted_in.html`**
+
+```html
+<div class="product_meta">
+  <span class="posted_in">Categories:
+    <a href="https://yamitysb.co.il/product-category/%d7%9e%d7%95%d7%aa%d7%92%d7%99%d7%9d/duotone/">Duotone</a>,
+    <a href="https://yamitysb.co.il/product-category/surf/wingfoil/foils/">פויל</a>,
+    <a href="https://yamitysb.co.il/product-category/surf/wingfoil/">ווינג פויל</a>,
+    <a href="https://yamitysb.co.il/product-category/onsale/sale-surf/">מבצעי גלישה</a>
+  </span>
+</div>
+```
+
+- [ ] **Step 2: Write the failing tests** (add to `tests/test_product.py`)
+
+```python
+def test_parse_categories_splits_tags_brand_department(read_fixture):
+    from bs4 import BeautifulSoup
+    from yamit_scrape.product import parse_categories
+    soup = BeautifulSoup(read_fixture("product_posted_in.html"), "html.parser")
+    cats = parse_categories(soup)
+    assert cats["brand"] == ["Duotone"]                 # מותגים segment -> brand
+    assert cats["tags"] == ["פויל", "ווינג פויל"]        # onsale entry excluded
+    assert cats["department"] == ["גלישה"]               # surf -> גלישה, deduped to one
+
+def test_parse_categories_empty_when_no_posted_in():
+    from bs4 import BeautifulSoup
+    from yamit_scrape.product import parse_categories
+    soup = BeautifulSoup("<div>no categories here</div>", "html.parser")
+    assert parse_categories(soup) == {"tags": [], "brand": [], "department": []}
+
+def test_parse_categories_unknown_segment_passes_through():
+    from bs4 import BeautifulSoup
+    from yamit_scrape.product import parse_categories
+    html = '<span class="posted_in"><a href="https://yamitysb.co.il/product-category/שייט/סירות/">סירות</a></span>'
+    cats = parse_categories(BeautifulSoup(html, "html.parser"))
+    assert cats["tags"] == ["סירות"]
+    assert cats["department"] == ["שייט"]
+```
+
+- [ ] **Step 3: Run tests to verify they fail**
+
+Run: `/opt/homebrew/bin/python3 -m pytest tests/test_product.py -k parse_categories -v`
+Expected: FAIL with `ImportError: cannot import name 'parse_categories'`
+
+- [ ] **Step 4: Add to `yamit_scrape/product.py`** (near the top imports add `from urllib.parse import unquote, urlsplit` — note `unquote` is already imported; add `urlsplit`)
+
+```python
+DEPARTMENT_LABELS = {"surf": "גלישה", "גלישה": "גלישה", "שייט": "שייט"}
+BRAND_SEGMENT = "מותגים"
+IGNORE_SEGMENTS = {"onsale"}
+
+def _category_segment(href: str) -> str:
+    """First path segment after /product-category/ (url-decoded), or ''."""
+    parts = [p for p in unquote(urlsplit(href).path).split("/") if p]
+    return parts[1] if len(parts) >= 2 and parts[0] == "product-category" else ""
+
+def _dedup(seq: list[str]) -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for x in seq:
+        if x and x not in seen:
+            seen.add(x)
+            out.append(x)
+    return out
+
+def parse_categories(soup) -> dict:
+    """Read readable category names from a product page's .posted_in block,
+    routing each into tags / brand / department by its URL's first path segment."""
+    tags: list[str] = []
+    brand: list[str] = []
+    dept: list[str] = []
+    for a in soup.select(".posted_in a"):
+        name = a.get_text(strip=True)
+        if not name:
+            continue
+        seg = _category_segment(a.get("href", ""))
+        if seg == BRAND_SEGMENT:
+            brand.append(name)
+        elif seg in IGNORE_SEGMENTS:
+            continue
+        else:
+            tags.append(name)
+            if seg:
+                dept.append(DEPARTMENT_LABELS.get(seg, seg))
+    return {"tags": _dedup(tags), "brand": _dedup(brand), "department": _dedup(dept)}
+```
+
+- [ ] **Step 5: Run tests to verify they pass**
+
+Run: `/opt/homebrew/bin/python3 -m pytest tests/test_product.py -k parse_categories -v`
+Expected: 3 passed
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add yamit_scrape/product.py tests/fixtures/product_posted_in.html tests/test_product.py
+git commit -m "feat: extract readable tags/brand/department from product .posted_in"
+```
+
+### Task 10: Wire tags/brand/department through Row, output, orchestrator; retire tags.py
+
+**Files:**
+- Modify: `yamit_scrape/models.py` (add `department`, `brand` to `Row`)
+- Modify: `yamit_scrape/product.py` (`fetch_product_rows` drops `tags_str`, derives from `parse_categories`)
+- Modify: `yamit_scrape/output.py` (add מחלקה/מותג columns)
+- Modify: `yamit_scraper.py` (orchestrator: stop building name-map / render_tags)
+- Delete: `yamit_scrape/tags.py`, `tests/test_tags.py`, `tests/fixtures/shop_nav.html`
+- Modify: `tests/test_product.py`, `tests/test_output.py` (new signature/columns)
+
+**Interfaces:**
+- `Row` gains `department: str` and `brand: str` (between `stock` and `tags`).
+- `fetch_product_rows(sp: ShopProduct, get_soup=_default_get_soup) -> list[Row]` — no `tags_str`.
+
+- [ ] **Step 1: Update `Row` in `yamit_scrape/models.py`** — insert two fields so order is: name, attributes, sku, regular_price, sale_price, stock, **department**, **brand**, tags, url:
+
+```python
+@dataclass
+class Row:
+    name: str
+    attributes: str
+    sku: str
+    regular_price: str
+    sale_price: str
+    stock: str
+    department: str
+    brand: str
+    tags: str
+    url: str
+```
+
+- [ ] **Step 2: Update `fetch_product_rows` in `yamit_scrape/product.py`**
+
+Change the signature to `def fetch_product_rows(sp: ShopProduct, get_soup=_default_get_soup) -> list[Row]:`. After `soup = get_soup(sp.url)` / `if soup is None: return []`, add:
+
+```python
+    cats = parse_categories(soup)
+    department = "|".join(cats["department"])
+    brand = "|".join(cats["brand"])
+    tags = "|".join(cats["tags"])
+```
+
+Then in EVERY `Row(...)` constructed in this function (the variation-loop row AND the simple/fallback row), replace `tags=tags_str` with `department=department, brand=brand, tags=tags`. (Both Row constructions must set all three.)
+
+- [ ] **Step 3: Update `HEADERS_HE` in `yamit_scrape/output.py`** — insert the two columns before `("tags", "תגיות")`:
+
+```python
+HEADERS_HE: list[tuple[str, str]] = [
+    ("name", "שם מוצר"),
+    ("attributes", "מאפיינים"),
+    ("sku", 'מק"ט'),
+    ("regular_price", "מחיר רגיל (₪)"),
+    ("sale_price", "מחיר מבצע (₪)"),
+    ("stock", "מלאי"),
+    ("department", "מחלקה"),
+    ("brand", "מותג"),
+    ("tags", "תגיות"),
+    ("url", "URL מוצר"),
+]
+```
+
+- [ ] **Step 4: Update the orchestrator `yamit_scraper.py`**
+
+Remove the import of `build_slug_name_map, render_tags` and the `from yamit_scrape.tags import ...` line; remove the `seed`/`name_map` block; change the per-product loop to:
+
+```python
+    all_rows = []
+    for i, sp in enumerate(shop_products, 1):
+        if i % 25 == 0:
+            print(f"   {i}/{len(shop_products)}...")
+        all_rows.extend(fetch_product_rows(sp))
+        time.sleep(DELAY)
+```
+
+(`get_soup` and `norm` imports are still needed for the sitemap cross-check; keep them. `build_slug_name_map`/`render_tags` are gone.)
+
+- [ ] **Step 5: Delete the now-unused tag-map module and its tests**
+
+```bash
+git rm yamit_scrape/tags.py tests/test_tags.py tests/fixtures/shop_nav.html
+```
+
+- [ ] **Step 6: Fix `tests/test_product.py` for the new signature**
+
+The two `fetch_product_rows` tests currently pass a `tags_str` positional arg and assert `.tags`. Update them: drop the `tags_str` arg, embed a `.posted_in` block in the injected HTML, and assert the derived fields. Replace both tests with:
+
+```python
+def test_fetch_product_rows_variable_one_row_per_variation(read_fixture):
+    from bs4 import BeautifulSoup
+    from yamit_scrape.product import fetch_product_rows
+    from yamit_scrape.models import ShopProduct
+    vjson = read_fixture("product_variations.json")
+    posted = '<span class="posted_in"><a href="https://yamitysb.co.il/product-category/%d7%9e%d7%95%d7%aa%d7%92%d7%99%d7%9d/duotone/">Duotone</a><a href="https://yamitysb.co.il/product-category/surf/wingfoil/foils/">פויל</a></span>'
+    html = posted + '<form class="variations_form" data-product_variations=' + "'" + vjson + "'" + ' data-product_id="1"></form>'
+    sp = ShopProduct("Carve 3.0", "https://x/product/carve/", "4700", "", True, [])
+    rows = fetch_product_rows(sp, get_soup=lambda u: BeautifulSoup(html, "html.parser"))
+    assert len(rows) == 2
+    assert rows[0].department == "גלישה"
+    assert rows[0].brand == "Duotone"
+    assert rows[0].tags == "פויל"
+    assert rows[0].attributes == "size=1300"
+    assert rows[1].stock == "אזל"
+
+def test_fetch_product_rows_simple_single_row():
+    from bs4 import BeautifulSoup
+    from yamit_scrape.product import fetch_product_rows
+    from yamit_scrape.models import ShopProduct
+    posted = '<span class="posted_in"><a href="https://yamitysb.co.il/product-category/surf/wingfoil/foils/">פויל</a></span>'
+    html = posted + '<span class="sku">AERO-AL</span><p class="stock in-stock">קיים במלאי</p>'
+    sp = ShopProduct("Aero AL", "https://x/product/aero/", "1009", "", False, [])
+    rows = fetch_product_rows(sp, get_soup=lambda u: BeautifulSoup(html, "html.parser"))
+    assert len(rows) == 1
+    assert rows[0].sku == "AERO-AL"
+    assert rows[0].department == "גלישה"
+    assert rows[0].tags == "פויל"
+    assert rows[0].regular_price == "1009"
+```
+
+- [ ] **Step 7: Fix `tests/test_output.py` for the new columns**
+
+Replace the test with one that includes the two new fields and headers:
+
+```python
+import csv
+from yamit_scrape.models import Row
+from yamit_scrape.output import write_csv
+
+def test_write_csv_headers_and_row(tmp_path):
+    rows = [Row(name="Carve", attributes="size=1300", sku="C-1300",
+                regular_price="4700", sale_price="4200", stock="קיים במלאי",
+                department="גלישה", brand="Duotone", tags="פויל",
+                url="https://x/product/carve/")]
+    out = tmp_path / "out.csv"
+    write_csv(rows, str(out))
+    with open(out, encoding="utf-8-sig", newline="") as f:
+        r = list(csv.reader(f))
+    assert r[0] == ["שם מוצר", "מאפיינים", 'מק"ט', "מחיר רגיל (₪)",
+                    "מחיר מבצע (₪)", "מלאי", "מחלקה", "מותג", "תגיות", "URL מוצר"]
+    assert r[1] == ["Carve", "size=1300", "C-1300", "4700", "4200",
+                    "קיים במלאי", "גלישה", "Duotone", "פויל", "https://x/product/carve/"]
+```
+
+- [ ] **Step 8: Run the full suite**
+
+Run: `/opt/homebrew/bin/python3 -m pytest tests/ -v`
+Expected: all pass (test_tags.py gone; product/output updated). No import errors from the deleted `tags` module.
+
+- [ ] **Step 9: Smoke-check the orchestrator imports**
+
+Run: `/opt/homebrew/bin/python3 -c "import yamit_scraper; from yamit_scrape.product import fetch_product_rows, parse_categories; print('ok')"`
+Expected: `ok` (no reference to the deleted `yamit_scrape.tags`).
+
+- [ ] **Step 10: Commit**
+
+```bash
+git add -A
+git commit -m "feat: department + brand columns, readable tags; retire nav tag-map"
+```
+
+### Task 11: Live re-run + verification (controller-owned)
+
+Not a subagent task — the controller runs the ~20-30 min live scrape and verifies:
+- foils still present (≥ 21 wing-foil foils; CARVE + mast),
+- tags are readable (numeric-slug share ~0%),
+- `מחלקה` (department) populated (watersports rows show גלישה; boating shows שייט),
+- `מותג` (brand) populated (e.g. Duotone, JOBE),
+- product/row counts in the same order as the first run (~2647 / ~4774).
