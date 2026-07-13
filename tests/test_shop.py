@@ -60,3 +60,38 @@ def test_sweep_paginates_until_empty(read_fixture):
     }
     assert len(prods) == 3  # dedupe: page1+page2 serve identical tiles -> 3 unique, not 6
     assert any("/shop/page/3/" in c for c in calls)  # it probed until empty
+
+def test_sweep_retries_transient_none_and_continues(read_fixture):
+    from bs4 import BeautifulSoup
+    from yamit_scrape.shop import sweep_shop
+    page_html = read_fixture("shop_page.html")
+    empty = "<ul class='products'></ul>"
+    state = {"p2": 0}
+    calls = []
+    def fake(url):
+        calls.append(url)
+        if "/page/2/" in url:
+            state["p2"] += 1
+            return None if state["p2"] == 1 else BeautifulSoup(page_html, "html.parser")  # fail once, then recover
+        if "/page/3/" in url:
+            return BeautifulSoup(empty, "html.parser")
+        return BeautifulSoup(page_html, "html.parser")  # page 1
+    prods = sweep_shop(get_soup=fake, delay=0, retry_sleep=0)
+    # transient None on page 2 must NOT end the sweep: it recovers and page 3 is still probed
+    assert any("/page/3/" in c for c in calls)
+    assert len(prods) == 3  # page1+page2 identical fixture, deduped to 3 unique
+
+def test_sweep_stops_on_persistent_fetch_failure(read_fixture):
+    from bs4 import BeautifulSoup
+    from yamit_scrape.shop import sweep_shop
+    page_html = read_fixture("shop_page.html")
+    def fake(url):
+        if url.rstrip("/").endswith("/shop"):
+            return BeautifulSoup(page_html, "html.parser")  # page 1 ok
+        return None  # every later page persistently fails
+    prods = sweep_shop(get_soup=fake, delay=0, retry_sleep=0, page_retries=2)
+    assert {p.url for p in prods} == {
+        "https://yamitysb.co.il/product/carve-30-dlab/",
+        "https://yamitysb.co.il/product/aero-al-3bs/",
+        "https://yamitysb.co.il/product/range-thing/",
+    }  # only page 1's products; persistent failure ends the sweep after retries

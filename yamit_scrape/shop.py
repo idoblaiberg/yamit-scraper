@@ -39,14 +39,25 @@ def parse_shop_page(soup: BeautifulSoup) -> list[ShopProduct]:
         products.append(ShopProduct(name, url, regular, sale, is_variable, tags))
     return products
 
-def sweep_shop(get_soup=_default_get_soup, delay: float = DELAY) -> list[ShopProduct]:
-    """Walk /shop/page/N/ until a page yields no products. Dedupe by URL."""
+def sweep_shop(get_soup=_default_get_soup, delay: float = DELAY,
+               page_retries: int = 3, retry_sleep: float = 3.0) -> list[ShopProduct]:
+    """Walk /shop/page/N/ until a page yields no products. Dedupe by URL.
+
+    A fetch that returns None (network error) is retried up to `page_retries`
+    times before the page is treated as the end of the catalog, so a transient
+    failure mid-sweep cannot silently truncate the result."""
     seen: set[str] = set()
     out: list[ShopProduct] = []
     page = 1
     while True:
         url = f"{BASE_URL}/shop/" if page == 1 else f"{BASE_URL}/shop/page/{page}/"
         soup = get_soup(url)
+        attempts = 0
+        while soup is None and attempts < page_retries:
+            attempts += 1
+            if retry_sleep:
+                time.sleep(retry_sleep)
+            soup = get_soup(url)
         prods = parse_shop_page(soup) if soup else []
         if not prods:
             break

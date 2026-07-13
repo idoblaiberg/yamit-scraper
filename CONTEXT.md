@@ -64,7 +64,7 @@ Sandbox Claude
 ## Known Limitations
 
 - If the Mac is asleep when the scheduled task fires, the scrape is skipped. The task sends an error DM in that case.
-- Per-product enrichment (exact SKU/price/stock/variations) is now always performed — every product page is fetched individually (~1,500 pages at 0.4s delay = ~15–25 min). Budget 30 min max.
+- Per-product enrichment (exact SKU/price/stock/variations) is now always performed — every product page is fetched individually (~1,500 pages at 0.4s delay = ~15–25 min). Budget ~90 min max (the full product-first run, including shop sweep and per-product fetches, takes ~85-90 min end to end).
 - The venv in the workspace repo is a Linux artifact — ignore it.
 
 ---

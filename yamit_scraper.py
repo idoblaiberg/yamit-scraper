@@ -29,10 +29,15 @@ def main() -> None:
 
     print("🔍 שולף מק\"טים ווריאציות...")
     all_rows = []
+    failed_products = []
     for i, sp in enumerate(shop_products, 1):
         if i % 25 == 0:
             print(f"   {i}/{len(shop_products)}...")
-        all_rows.extend(fetch_product_rows(sp))
+        rows = fetch_product_rows(sp)
+        if rows:
+            all_rows.extend(rows)
+        else:
+            failed_products.append(sp.url)
         time.sleep(DELAY)
 
     # completeness cross-check
@@ -51,6 +56,10 @@ def main() -> None:
     print(f"   מוצרים בסייטמאפ שלא בקטלוג (לבדיקה): {len(missing)}")
     if missing:
         for u in missing[:10]:
+            print(f"      • {u}")
+    print(f"   מוצרים שנכשלה שליפתם (לבדיקה): {len(failed_products)}")
+    if failed_products:
+        for u in failed_products[:10]:
             print(f"      • {u}")
     print("=" * 55)
 
