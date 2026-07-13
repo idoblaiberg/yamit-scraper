@@ -30,6 +30,18 @@ def test_parse_variation_not_on_sale_and_out_of_stock(read_fixture):
     assert row["stock"] == "אזל"
     assert row["attributes"] == [("size", "1500")]
 
+def test_parse_variation_decodes_urlencoded_bidi_value():
+    from yamit_scrape.product import parse_variation
+    v = {
+        "variation_is_visible": True, "sku": "X",
+        "display_regular_price": 100, "display_price": 100,
+        "attributes": {"attribute_pa_size": "%e2%81%a634%e2%81%a9"},
+        "availability_html": "",
+    }
+    row = parse_variation(v)
+    assert row["attributes"] == [("size", "34")]   # decoded + bidi stripped
+
+
 def test_parse_variation_skips_invisible():
     assert parse_variation({"variation_is_visible": False}) is None
 

@@ -12,6 +12,14 @@ DEPARTMENT_LABELS = {"surf": "גלישה", "גלישה": "גלישה", "שייט
 BRAND_SEGMENT = "מותגים"
 IGNORE_SEGMENTS = {"onsale"}
 
+# Unicode bidi isolates/marks WooCommerce wraps some attribute slugs in.
+_BIDI = dict.fromkeys(map(ord, "⁦⁧⁨⁩‎‏‪‫‬‭‮"), None)
+
+
+def _clean_attr(s: str) -> str:
+    """Decode a url-encoded WooCommerce attribute slug and strip bidi marks."""
+    return unquote(s).translate(_BIDI).strip()
+
 def _category_segment(href: str) -> str:
     """First path segment after /product-category/ (url-decoded), or ''."""
     parts = [p for p in unquote(urlsplit(href).path).split("/") if p]
@@ -68,8 +76,8 @@ def parse_variation(v: dict) -> dict | None:
     for key, val in v.get("attributes", {}).items():
         if not val:
             continue
-        name = unquote(key).replace("attribute_pa_", "").replace("attribute_", "")
-        pairs.append((name, val))
+        name = _clean_attr(key).replace("attribute_pa_", "").replace("attribute_", "")
+        pairs.append((name, _clean_attr(val)))
     reg_raw = v.get("display_regular_price", 0)
     sale_raw = v.get("display_price", 0)
     reg = str(round(reg_raw)) if reg_raw else ""
