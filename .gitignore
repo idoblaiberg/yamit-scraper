@@ -16,3 +16,10 @@ yamit_products_*.csv
 
 # macOS
 .DS_Store
+
+# Test fixtures (override the *.html / snapshot ignores above)
+!tests/fixtures/
+!tests/fixtures/**
+
+# Scrape run logs
+*.log
